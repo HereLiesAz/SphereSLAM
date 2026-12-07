@@ -193,7 +193,7 @@ for `Frame.attitude` and the extrapolator.
 `addAnticipatedViews(pageNo, views)` gives the session the host's `AnticipatedView`s of a page,
 searched while the target is lost; `setSearchableAnticipatedViews(ids)` chooses which (null: all);
 `matchCamera` is the camera to render them for. `SphereSlamTracker` takes the same views
-(`addAnticipatedViews`, `setSearchableAnticipatedViews`, `previewSearchAfterMisses`), and marks a hit
+(`addAnticipatedViews`, `setSearchableAnticipatedViews`, `previewSearchAfterMisses`; `submitFrame(…, earthFromCamera)` with an attitude narrows the search to the `attitudeViewLimit` views nearest the attitude's prediction), and marks a hit
 `Observation.anticipated` (README: Previews).
 
 Every `Config.metricsIntervalMs` (5 s) `Callbacks.onDiagnostic` receives the last accepted KPM match

@@ -120,7 +120,7 @@ class SphereSlamTracker internal constructor(
         }
     }
 
-    private class PendingFrame(val luma: ByteBuffer, val timestampNs: Long)
+    private class PendingFrame(val luma: ByteBuffer, val timestampNs: Long, val earthFromCamera: FloatArray?)
 
     private val closed = AtomicBoolean(false)
     private val latest = AtomicReference<Observation?>(null)
@@ -165,6 +165,23 @@ class SphereSlamTracker internal constructor(
     }
 
     @Volatile private var searchableIds: Set<String>? = null
+
+    // Worker thread: each learned view's camera←page rotation, for ranking by attitude.
+    private val viewRotations = HashMap<String, FloatArray>()
+
+    // Worker thread: the page's attitude in the earth frame, learned from the last direct match
+    // that came with a camera attitude (see AttitudeViewRanking); null until there was one.
+    private var earthFromPage: FloatArray? = null
+
+    /**
+     * When lost and the frame carries an attitude, search only this many anticipated views — the
+     * ones whose rotation is nearest the one the attitude predicts — instead of all of them.
+     */
+    @Volatile var attitudeViewLimit: Int = 8
+        set(value) {
+            require(value > 0)
+            field = value
+        }
 
     /**
      * Direct misses in a row before every other frame is matched against the host's anticipated
@@ -328,6 +345,7 @@ class SphereSlamTracker internal constructor(
             var added = 0
             for (v in batch) {
                 val imageNo = ref.nextImage++
+                viewRotations[v.id] = v.cameraFromPage
                 val n = runCatching {
                     pe.addPageView(
                         directCopy(v.luma), v.width, v.height,
@@ -374,18 +392,33 @@ class SphereSlamTracker internal constructor(
     }
 
     /** Worker thread: the host's searchable views' best match for [luma], or null. */
-    private fun matchPreviews(luma: ByteBuffer): PlanarMatch? {
+    private fun matchPreviews(luma: ByteBuffer, earthFromCamera: FloatArray?): PlanarMatch? {
         val pe = previewEngine ?: return null
         val ref = previewReference ?: return null
         if (ref.imageOf.isEmpty()) return null
-        val ids = searchableIds
+        val ids = attitudeIds(earthFromCamera) ?: searchableIds
         val images = (if (ids == null) ref.imageOf.values else ids.mapNotNull { ref.imageOf[it] })
             .map { PlanarImage(ref.pageNo, it) }
         if (images.isEmpty()) return null
         return runCatching { pe.match(luma, PlanarMatchRequest(images = images)) }.getOrNull()
     }
 
+    /**
+     * Worker thread: the views to search for a frame taken at [earthFromCamera] — the nearest to the
+     * attitude's prediction, within the host's allowed set — or null to search the allowed set as is
+     * (no attitude, no learned page attitude yet, or no rotations known).
+     */
+    private fun attitudeIds(earthFromCamera: FloatArray?): Set<String>? {
+        val page = earthFromPage ?: return null
+        if (!AttitudeViewRanking.valid(earthFromCamera) || viewRotations.isEmpty()) return null
+        val predicted = AttitudeViewRanking.predictedCameraFromPage(earthFromCamera!!, page)
+        val ids = AttitudeViewRanking.nearest(predicted, viewRotations, searchableIds, attitudeViewLimit)
+        return if (ids.isEmpty()) null else ids.toSet()
+    }
+
     private fun closePreviews() {
+        viewRotations.clear()
+        earthFromPage = null
         previewEngine?.close()
         previewEngine = null
         previewReference = null
@@ -424,6 +457,24 @@ class SphereSlamTracker internal constructor(
         height: Int,
         rowStride: Int,
         timestampNs: Long,
+    ) = submitFrame(luma, width, height, rowStride, timestampNs, earthFromCamera = null)
+
+    /**
+     * [submitFrame] with the camera's attitude when the frame was taken: [earthFromCamera], a
+     * row-major 3×3 rotation from the camera (x right, y down, z forward) to a fixed earth frame
+     * (a compass- or gravity-referenced one; only that it is the same across frames matters).
+     * Attitude is absolute, so it outlives a tracking loss: each direct match with an attitude
+     * teaches the tracker the page's attitude, and while lost the anticipated views nearest the
+     * attitude's prediction are searched ([attitudeViewLimit]) instead of all of them. Ignored
+     * when null or not a finite 3×3.
+     */
+    fun submitFrame(
+        luma: ByteBuffer,
+        width: Int,
+        height: Int,
+        rowStride: Int,
+        timestampNs: Long,
+        earthFromCamera: FloatArray?,
     ) {
         if (closed.get() || !referenceReady) return
         val model = cameraModel ?: return
@@ -433,7 +484,7 @@ class SphereSlamTracker internal constructor(
             ?: ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder())
         packLumaInto(luma, width, height, rowStride, buffer)
         // A superseded frame was never handed to the worker, so its array is free again.
-        pendingFrame.getAndSet(PendingFrame(buffer, timestampNs))?.let { spareLuma.set(it.luma) }
+        pendingFrame.getAndSet(PendingFrame(buffer, timestampNs, earthFromCamera?.takeIf { AttitudeViewRanking.valid(it) }?.copyOf()))?.let { spareLuma.set(it.luma) }
         scheduleDrain()
     }
 
@@ -451,13 +502,22 @@ class SphereSlamTracker internal constructor(
                         val viaViews = after > 0 && misses >= after && previewEngine != null && previewTurn++ % 2 == 0
                         // A views frame searches the views only; the constellation backs up direct matches.
                         val m = if (viaViews) {
-                            matchPreviews(frame.luma.duplicate())
+                            matchPreviews(frame.luma.duplicate(), frame.earthFromCamera)
                         } else {
                             active.match(frame.luma.duplicate()) ?: matchConstellation(frame.luma)
                         }
                         if (m != null) {
                             misses = 0
                             previewTurn = 0
+                            // A direct hit with an attitude fixes the page's attitude in the earth frame.
+                            if (!viaViews && frame.earthFromCamera != null && m.cameraFromPage3x4.size >= 12) {
+                                val r = floatArrayOf(
+                                    m.cameraFromPage3x4[0], m.cameraFromPage3x4[1], m.cameraFromPage3x4[2],
+                                    m.cameraFromPage3x4[4], m.cameraFromPage3x4[5], m.cameraFromPage3x4[6],
+                                    m.cameraFromPage3x4[8], m.cameraFromPage3x4[9], m.cameraFromPage3x4[10],
+                                )
+                                if (AttitudeViewRanking.valid(r)) earthFromPage = AttitudeViewRanking.earthFromPage(frame.earthFromCamera, r)
+                            }
                             latest.set(Observation(frame.timestampNs, m.pageNo, m.reprojectionError, m.inlierCount, m.cameraFromPage3x4, anticipated = viaViews))
                         } else {
                             misses++

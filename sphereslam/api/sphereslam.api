@@ -61,6 +61,15 @@ public final class com.hereliesaz.sphereslam.AttitudeBasis$Basis {
   public final double[] getUp();
 }
 
+public final class com.hereliesaz.sphereslam.AttitudeViewRanking {
+  public static final com.hereliesaz.sphereslam.AttitudeViewRanking INSTANCE;
+  public final float[] earthFromPage(float[], float[]);
+  public final float[] predictedCameraFromPage(float[], float[]);
+  public final float angle(float[], float[]);
+  public final java.util.List<java.lang.String> nearest(float[], java.util.Map<java.lang.String, float[]>, java.util.Set<java.lang.String>, int);
+  public final boolean valid(float[]);
+}
+
 public final class com.hereliesaz.sphereslam.CameraAttitudeProvider implements android.hardware.SensorEventListener {
   public static final com.hereliesaz.sphereslam.CameraAttitudeProvider$Companion Companion;
   public com.hereliesaz.sphereslam.CameraAttitudeProvider(android.content.Context);
@@ -849,6 +858,8 @@ public final class com.hereliesaz.sphereslam.SphereSlamTracker implements java.l
   public com.hereliesaz.sphereslam.SphereSlamTracker(com.hereliesaz.sphereslam.SphereSlamTracker$Engines, java.util.concurrent.ExecutorService);
   public com.hereliesaz.sphereslam.SphereSlamTracker();
   public com.hereliesaz.sphereslam.SphereSlamTracker(com.hereliesaz.sphereslam.SphereSlamTracker$Engines);
+  public final int getAttitudeViewLimit();
+  public final void setAttitudeViewLimit(int);
   public final int getPreviewSearchAfterMisses();
   public final void setPreviewSearchAfterMisses(int);
   public final boolean getConstellationFallback();
@@ -867,6 +878,7 @@ public final class com.hereliesaz.sphereslam.SphereSlamTracker implements java.l
   public final void setSearchableAnticipatedViews(java.util.Set<java.lang.String>);
   public final void clearReference();
   public final void submitFrame(java.nio.ByteBuffer, int, int, int, long);
+  public final void submitFrame(java.nio.ByteBuffer, int, int, int, long, float[]);
   public void close();
 }
 
