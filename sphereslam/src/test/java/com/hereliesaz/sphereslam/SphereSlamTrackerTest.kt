@@ -22,7 +22,7 @@ class SphereSlamTrackerTest {
 
     /** Records native calls in order; answers matches with [matchPage] / [matchOut]. */
     private class RecordingApi(
-        private val matchPage: Int = -1,
+        var matchPage: Int = -1,
         private val matchOut: FloatArray = FloatArray(14),
         private val createHandle: Long = 11L,
         private val addResult: Int = 1,
@@ -190,6 +190,61 @@ class SphereSlamTrackerTest {
             assertEquals(31, o.inliers)
             assertArrayEquals(out.copyOfRange(0, 12), o.cameraFromPage3x4, 0f)
             assertEquals(listOf<Byte>(4, 3, 2, 1), api.matchedFrames.single().toList())
+        }
+    }
+
+    @Test
+    fun `lost with an attitude, only the anticipated views the compass points at are searched`() {
+        // Matched square-on and upright with the phone level: the page's attitude is learned.
+        val tracked = FloatArray(14).also {
+            it[0] = 1f; it[5] = -1f; it[10] = -1f; it[12] = 0.1f; it[13] = 40f
+        }
+        val api = RecordingApi(matchPage = 0, matchOut = tracked)
+        val worker = Executors.newSingleThreadExecutor()
+        val squareOn = AnticipatedView.SQUARE_ON
+        // The camera rolled a quarter turn: what the page looks like from there.
+        val rolled = floatArrayOf(0f, -1f, 0f, -1f, 0f, 0f, 0f, 0f, -1f)
+        fun view(id: String, r: FloatArray) =
+            AnticipatedView(id, byteArrayOf(9, 9, 9, 9), 2, 2, floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f), r, 1f)
+        val level = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
+        val quarterTurn = floatArrayOf(0f, -1f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)
+        tracker(api, worker).use { t ->
+            t.configure(camera)
+            t.setReference(ByteBuffer.wrap(byteArrayOf(1, 2, 3, 4)), 2, 2, 2, dpi = 96f)
+            drain(worker)
+            t.addAnticipatedViews(listOf(view("a", squareOn), view("b", rolled), view("c", squareOn)))
+            drain(worker)
+            fun frame(ts: Long, attitude: FloatArray?) {
+                t.submitFrame(ByteBuffer.wrap(byteArrayOf(4, 3, 2, 1)), 2, 2, 2, ts, attitude)
+                drain(worker); drain(worker)
+            }
+            frame(1, level)
+            assertNotNull(t.latestObservation())
+            // Lost: two misses, then a views frame with the quarter-turned attitude.
+            api.matchPage = -1
+            t.attitudeViewLimit = 1
+            frame(2, quarterTurn); frame(3, quarterTurn)
+            assertTrue(api.imageRequests.isEmpty())
+            frame(4, quarterTurn)
+            assertEquals(listOf(listOf(2)), api.imageRequests) // image 2 is view "b"
+            // Without an attitude, every view.
+            frame(5, null); frame(6, null)
+            assertEquals(listOf(1, 2, 3), api.imageRequests.last().sorted())
+        }
+    }
+
+    @Test
+    fun `a malformed attitude is ignored`() {
+        val api = RecordingApi(matchPage = 0, matchOut = FloatArray(14).also { it[0] = 1f; it[5] = -1f; it[10] = -1f; it[13] = 40f })
+        val worker = Executors.newSingleThreadExecutor()
+        tracker(api, worker).use { t ->
+            t.configure(camera)
+            t.setReference(ByteBuffer.wrap(byteArrayOf(1, 2, 3, 4)), 2, 2, 2)
+            drain(worker)
+            t.submitFrame(ByteBuffer.wrap(byteArrayOf(4, 3, 2, 1)), 2, 2, 2, 5L, FloatArray(4))
+            t.submitFrame(ByteBuffer.wrap(byteArrayOf(4, 3, 2, 1)), 2, 2, 2, 6L, FloatArray(9) { Float.NaN })
+            drain(worker); drain(worker)
+            assertNotNull(t.latestObservation())
         }
     }
 

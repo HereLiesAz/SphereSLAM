@@ -849,6 +849,8 @@ public final class com.hereliesaz.sphereslam.SphereSlamTracker implements java.l
   public com.hereliesaz.sphereslam.SphereSlamTracker(com.hereliesaz.sphereslam.SphereSlamTracker$Engines, java.util.concurrent.ExecutorService);
   public com.hereliesaz.sphereslam.SphereSlamTracker();
   public com.hereliesaz.sphereslam.SphereSlamTracker(com.hereliesaz.sphereslam.SphereSlamTracker$Engines);
+  public final int getAttitudeViewLimit();
+  public final void setAttitudeViewLimit(int);
   public final int getPreviewSearchAfterMisses();
   public final void setPreviewSearchAfterMisses(int);
   public final boolean getConstellationFallback();
@@ -867,6 +869,7 @@ public final class com.hereliesaz.sphereslam.SphereSlamTracker implements java.l
   public final void setSearchableAnticipatedViews(java.util.Set<java.lang.String>);
   public final void clearReference();
   public final void submitFrame(java.nio.ByteBuffer, int, int, int, long);
+  public final void submitFrame(java.nio.ByteBuffer, int, int, int, long, float[]);
   public void close();
 }
 

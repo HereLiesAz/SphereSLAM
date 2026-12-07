@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Attitude-aware search while lost.** `SphereSlamTracker.submitFrame` takes an optional
+  `earthFromCamera` (row-major 3×3, OpenCV camera → any fixed earth frame). Each direct match with an
+  attitude teaches the tracker the page's attitude in the earth frame; while lost, the anticipated
+  views whose `cameraFromPage` is nearest the attitude's prediction are searched
+  (`attitudeViewLimit`, default 8) instead of all of them, so a phone that was pocketed or lost the
+  target still looks where the compass says the wall is. The old overload is unchanged; a missing or
+  malformed attitude behaves as before.
 - **1.0 audit fixes.**
   - `SphereSlamTracker` never kills the host: non-finite `CameraModel` intrinsics are refused, and a
     task that throws is caught and kept in `lastWorkerError`. `lastReferenceError` says why a
