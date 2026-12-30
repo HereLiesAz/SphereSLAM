@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **The host's GPU can take matching, warping and SuperPoint decoding.** Three optional hooks, each
+  taking a batch: `DescriptorMatching.matcher` (`:reloc`), `LumaWarp.warper` (`:sphereslam`) and
+  `SuperPointDecoding.postprocessor` (`:models`). With none installed the CPU code runs as before;
+  a hook that returns null, throws or returns a malformed result falls back to it, job by job.
+  `TileMatcher` and the photosphere tile search now match all their candidates in one batch.
+  New: CPU SuperPoint decoding (`SuperPointDecoding.decode`, `SuperPointDetector.detectKeypoints`).
+  artoolkitX's KPM matcher is unchanged. See `docs/HOST_ACCELERATION.md`.
 - **Attitude-aware search while lost.** `SphereSlamTracker.submitFrame` takes an optional
   `earthFromCamera` (row-major 3×3, OpenCV camera → any fixed earth frame). Each direct match with an
   attitude teaches the tracker the page's attitude in the earth frame; while lost, the anticipated

@@ -2,6 +2,9 @@ package com.hereliesaz.sphereslam.sidecar
 
 import com.hereliesaz.sphereslam.SphereSlamPoseMath
 import com.hereliesaz.sphereslam.math.RigidMath
+import com.hereliesaz.sphereslam.warp.LumaWarp
+import com.hereliesaz.sphereslam.warp.LumaWarpBorder
+import com.hereliesaz.sphereslam.warp.LumaWarpJob
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
@@ -273,6 +276,12 @@ object MetricPageRectification {
             doubleArrayOf(lo, lo, maxX, lo, maxX, maxY, lo, maxY),
             DoubleArray(8) { corners[it].toDouble() },
         ) ?: return null
+        if (LumaWarp.warper != null) {
+            val job = LumaWarpJob(
+                luma, width, height, rowStride, h, outWidth, outHeight, LumaWarpBorder.ZERO_TAPS, 1,
+            )
+            LumaWarp.warp(listOf(job)).single()?.let { return it }
+        }
         val out = ByteArray(outWidth * outHeight)
         for (y in 0 until outHeight) {
             for (x in 0 until outWidth) {

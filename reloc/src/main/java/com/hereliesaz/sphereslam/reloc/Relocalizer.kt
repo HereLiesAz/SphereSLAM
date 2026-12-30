@@ -196,10 +196,52 @@ class Relocalizer(
         if (fp.descriptors.empty() || frameDescriptors.empty()) return null
         if (fp.descriptors.type() != frameDescriptors.type()) return null
 
-        val matcher = DescriptorMatcher.create(
-            if (fp.binaryDescriptors) DescriptorMatcher.BRUTEFORCE_HAMMING
-            else DescriptorMatcher.BRUTEFORCE_SL2,
-        )
+        var accelerated: DescriptorMatches? = null
+        if (DescriptorMatching.matcher != null) {
+            val job = matchJob(frameDescriptors, fp)
+            if (job != null) accelerated = DescriptorMatching.match(listOf(job)).single()
+        }
+        return solve(frameKeypoints, frameDescriptors, fp, accelerated)
+    }
+
+    /**
+     * [relocalizeWith] against each of [fingerprints], in order, with their matching offered to
+     * [DescriptorMatching.matcher] as one batch.
+     */
+    internal fun relocalizeAll(
+        frameKeypoints: MatOfKeyPoint,
+        frameDescriptors: Mat,
+        fingerprints: List<Fingerprint>,
+    ): List<RelocResult?> {
+        if (DescriptorMatching.matcher == null) {
+            return fingerprints.map { relocalizeWith(frameKeypoints, frameDescriptors, it) }
+        }
+        val usable = fingerprints.map {
+            !it.descriptors.empty() && !frameDescriptors.empty() && it.descriptors.type() == frameDescriptors.type()
+        }
+        val jobs = fingerprints.mapIndexed { i, fp -> if (usable[i]) matchJob(frameDescriptors, fp) else null }
+        val offered = jobs.indices.filter { jobs[it] != null }
+        val accelerated = arrayOfNulls<DescriptorMatches>(fingerprints.size)
+        DescriptorMatching.match(offered.map { jobs[it]!! }).forEachIndexed { n, m -> accelerated[offered[n]] = m }
+        return fingerprints.mapIndexed { i, fp ->
+            if (usable[i]) solve(frameKeypoints, frameDescriptors, fp, accelerated[i])?.result else null
+        }
+    }
+
+    /** The batch job for [frameDescriptors] against [fp], or null when their widths differ. */
+    private fun matchJob(frameDescriptors: Mat, fp: Fingerprint): DescriptorMatchJob? {
+        if (fp.descriptors.cols() != frameDescriptors.cols()) return null
+        val distance = if (fp.binaryDescriptors) DescriptorDistance.HAMMING else DescriptorDistance.SQUARED_L2
+        return DescriptorMatchJob(frameDescriptors, fp.descriptors, distance, 2)
+    }
+
+    /** Ratio test and PnP for one fingerprint; [accelerated] is null to match on the CPU here. */
+    private fun solve(
+        frameKeypoints: MatOfKeyPoint,
+        frameDescriptors: Mat,
+        fp: Fingerprint,
+        accelerated: DescriptorMatches?,
+    ): RelocDetail? {
         val knn = mutableListOf<MatOfDMatch>()
         val objectMat = MatOfPoint3f()
         val imageMat = MatOfPoint2f()
@@ -207,22 +249,33 @@ class Relocalizer(
         val tvec = Mat()
         val inliersMat = Mat()
         try {
-            matcher.knnMatch(frameDescriptors, fp.descriptors, knn, 2)
-
             val fpPoints = fp.points3d.toArray()
             val frameKps = frameKeypoints.toArray()
             val objPts = ArrayList<Point3>()
             val imgPts = ArrayList<Point>()
-            for (m in knn) {
-                val arr = m.toArray()
-                if (arr.size < 2) continue
-                if (arr[0].distance < loweRatio * arr[1].distance) {
-                    val ti = arr[0].trainIdx
-                    val qi = arr[0].queryIdx
-                    if (ti in fpPoints.indices && qi in frameKps.indices) {
-                        objPts.add(fpPoints[ti])
-                        imgPts.add(frameKps[qi].pt)
+            fun add(ti: Int, qi: Int) {
+                if (ti in fpPoints.indices && qi in frameKps.indices) {
+                    objPts.add(fpPoints[ti])
+                    imgPts.add(frameKps[qi].pt)
+                }
+            }
+            if (accelerated != null) {
+                for (qi in 0 until frameDescriptors.rows()) {
+                    if (accelerated.trainIndex[2 * qi + 1] < 0) continue
+                    if (accelerated.distance[2 * qi] < loweRatio * accelerated.distance[2 * qi + 1]) {
+                        add(accelerated.trainIndex[2 * qi], qi)
                     }
+                }
+            } else {
+                val matcher = DescriptorMatcher.create(
+                    if (fp.binaryDescriptors) DescriptorMatcher.BRUTEFORCE_HAMMING
+                    else DescriptorMatcher.BRUTEFORCE_SL2,
+                )
+                matcher.knnMatch(frameDescriptors, fp.descriptors, knn, 2)
+                for (m in knn) {
+                    val arr = m.toArray()
+                    if (arr.size < 2) continue
+                    if (arr[0].distance < loweRatio * arr[1].distance) add(arr[0].trainIdx, arr[0].queryIdx)
                 }
             }
             if (objPts.size < minInliers) return null

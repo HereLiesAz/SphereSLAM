@@ -574,6 +574,11 @@ val map: DepthMap? = depth.estimateLuma(lumaCopy, width, height) // ≤ 128 px l
 Model provenance, licence, checksums, accuracy checks and the APK size impact are in
 [docs/MODELS.md](docs/MODELS.md).
 
+## Host acceleration
+
+Matching, image warps and SuperPoint decoding can be run by the host (for example on its GPU), in
+batches; see [`docs/HOST_ACCELERATION.md`](docs/HOST_ACCELERATION.md).
+
 ## App integration
 
 The wiring a host app needs for standalone photosphere tracking with a display-rate glow and artwork.

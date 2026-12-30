@@ -194,6 +194,27 @@ public final class com.hereliesaz.sphereslam.models.ModelAssets {
   public final java.lang.String sha256Hex(java.io.File);
 }
 
+public final class com.hereliesaz.sphereslam.models.SuperPointDecodeJob {
+  public com.hereliesaz.sphereslam.models.SuperPointDecodeJob(com.hereliesaz.sphereslam.models.SuperPointOutput, float, int, int, int);
+  public final com.hereliesaz.sphereslam.models.SuperPointOutput getOutput();
+  public final float getScoreThreshold();
+  public final int getMaxKeypoints();
+  public final int getNmsRadius();
+  public final int getBorder();
+}
+
+public final class com.hereliesaz.sphereslam.models.SuperPointDecoding {
+  public static final com.hereliesaz.sphereslam.models.SuperPointDecoding INSTANCE;
+  public static final float DEFAULT_SCORE_THRESHOLD;
+  public static final int DEFAULT_MAX_KEYPOINTS;
+  public static final int DEFAULT_NMS_RADIUS;
+  public static final int DEFAULT_BORDER;
+  public final com.hereliesaz.sphereslam.models.SuperPointPostprocessor getPostprocessor();
+  public final void setPostprocessor(com.hereliesaz.sphereslam.models.SuperPointPostprocessor);
+  public final java.lang.Throwable getLastFailure();
+  public final java.util.List<com.hereliesaz.sphereslam.models.SuperPointKeypoints> decode(java.util.List<com.hereliesaz.sphereslam.models.SuperPointDecodeJob>);
+}
+
 public final class com.hereliesaz.sphereslam.models.SuperPointDetector implements java.lang.AutoCloseable {
   public static final com.hereliesaz.sphereslam.models.SuperPointDetector$Companion Companion;
   public static final java.lang.String MODEL_ASSET;
@@ -204,11 +225,21 @@ public final class com.hereliesaz.sphereslam.models.SuperPointDetector implement
   public final java.util.List<java.lang.String> getOutputNames();
   public final synchronized boolean load();
   public final synchronized com.hereliesaz.sphereslam.models.SuperPointOutput detect(android.graphics.Bitmap);
+  public final com.hereliesaz.sphereslam.models.SuperPointKeypoints detectKeypoints(android.graphics.Bitmap, float, int);
   public synchronized void close();
 }
 
 public final class com.hereliesaz.sphereslam.models.SuperPointDetector$Companion {
   public com.hereliesaz.sphereslam.models.SuperPointDetector$Companion(kotlin.jvm.internal.DefaultConstructorMarker);
+}
+
+public final class com.hereliesaz.sphereslam.models.SuperPointKeypoints {
+  public com.hereliesaz.sphereslam.models.SuperPointKeypoints(float[], float[], float[], int);
+  public final float[] getPoints();
+  public final float[] getScores();
+  public final float[] getDescriptors();
+  public final int getDescriptorSize();
+  public final int getCount();
 }
 
 public final class com.hereliesaz.sphereslam.models.SuperPointOutput {
@@ -240,4 +271,8 @@ public interface com.hereliesaz.sphereslam.models.DepthRuntime$Factory {
 }
 
 public interface com.hereliesaz.sphereslam.models.ExperimentalSphereSlamModelsApi extends java.lang.annotation.Annotation {
+}
+
+public interface com.hereliesaz.sphereslam.models.SuperPointPostprocessor {
+  public abstract java.util.List<com.hereliesaz.sphereslam.models.SuperPointKeypoints> decode(java.util.List<com.hereliesaz.sphereslam.models.SuperPointDecodeJob>);
 }

@@ -324,16 +324,31 @@ class WallFeatureMap(val capacity: Int = DEFAULT_CAPACITY) {
     /**
      * Match frame descriptors against the map (k = 2, Lowe ratio): per frame row, the matched map
      * index or -1. Hamming for binary descriptors, L2 otherwise. Requires OpenCV's native library.
+     * The kNN is offered to [DescriptorMatching.matcher] when one is installed.
      */
     fun matchDescriptors(frameDescriptors: Mat, loweRatio: Float = Relocalizer.DEFAULT_LOWE_RATIO): IntArray {
         val out = IntArray(frameDescriptors.rows()) { -1 }
         if (points.size < 2 || frameDescriptors.empty() || frameDescriptors.type() != descriptorType) return out
         val mapDescriptors = descriptorMat() ?: return out
-        val matcher = DescriptorMatcher.create(
-            if (CvType.depth(descriptorType) == CvType.CV_8U) DescriptorMatcher.BRUTEFORCE_HAMMING else DescriptorMatcher.BRUTEFORCE,
-        )
+        val binary = CvType.depth(descriptorType) == CvType.CV_8U
         val knn = mutableListOf<MatOfDMatch>()
         try {
+            if (DescriptorMatching.matcher != null && frameDescriptors.cols() == mapDescriptors.cols()) {
+                val distance = if (binary) DescriptorDistance.HAMMING else DescriptorDistance.L2
+                val job = DescriptorMatchJob(frameDescriptors, mapDescriptors, distance, 2)
+                val m = DescriptorMatching.match(listOf(job)).single()
+                if (m != null) {
+                    for (q in out.indices) {
+                        if (m.trainIndex[2 * q + 1] >= 0 && m.distance[2 * q] < loweRatio * m.distance[2 * q + 1]) {
+                            out[q] = m.trainIndex[2 * q]
+                        }
+                    }
+                    return out
+                }
+            }
+            val matcher = DescriptorMatcher.create(
+                if (binary) DescriptorMatcher.BRUTEFORCE_HAMMING else DescriptorMatcher.BRUTEFORCE,
+            )
             matcher.knnMatch(frameDescriptors, mapDescriptors, knn, 2)
             for (m in knn) {
                 val arr = m.toArray()

@@ -1554,6 +1554,35 @@ public final class com.hereliesaz.sphereslam.sidecar.MetricPageRectification$Ref
   public final com.hereliesaz.sphereslam.SphereSlamPoseMath$PageGeometry getPageGeometry();
 }
 
+public final class com.hereliesaz.sphereslam.warp.LumaWarp {
+  public static final com.hereliesaz.sphereslam.warp.LumaWarp INSTANCE;
+  public final com.hereliesaz.sphereslam.warp.LumaWarper getWarper();
+  public final void setWarper(com.hereliesaz.sphereslam.warp.LumaWarper);
+  public final java.lang.Throwable getLastFailure();
+  public final java.util.List<byte[]> warp(java.util.List<com.hereliesaz.sphereslam.warp.LumaWarpJob>);
+}
+
+public final class com.hereliesaz.sphereslam.warp.LumaWarpBorder extends java.lang.Enum<com.hereliesaz.sphereslam.warp.LumaWarpBorder> {
+  public static final com.hereliesaz.sphereslam.warp.LumaWarpBorder ZERO_TAPS;
+  public static final com.hereliesaz.sphereslam.warp.LumaWarpBorder GREY_OUTSIDE;
+  public static com.hereliesaz.sphereslam.warp.LumaWarpBorder[] values();
+  public static com.hereliesaz.sphereslam.warp.LumaWarpBorder valueOf(java.lang.String);
+  public static kotlin.enums.EnumEntries<com.hereliesaz.sphereslam.warp.LumaWarpBorder> getEntries();
+}
+
+public final class com.hereliesaz.sphereslam.warp.LumaWarpJob {
+  public com.hereliesaz.sphereslam.warp.LumaWarpJob(byte[], int, int, int, double[], int, int, com.hereliesaz.sphereslam.warp.LumaWarpBorder, int);
+  public final byte[] getSource();
+  public final int getSourceWidth();
+  public final int getSourceHeight();
+  public final int getSourceRowStride();
+  public final double[] getSourceFromOutput();
+  public final int getOutputWidth();
+  public final int getOutputHeight();
+  public final com.hereliesaz.sphereslam.warp.LumaWarpBorder getBorder();
+  public final int getSupersample();
+}
+
 public interface com.hereliesaz.sphereslam.ExperimentalSphereSlamApi extends java.lang.annotation.Annotation {
 }
 
@@ -1596,4 +1625,8 @@ public interface com.hereliesaz.sphereslam.SphereSlamEngine extends java.lang.Au
 
 public interface com.hereliesaz.sphereslam.SphereSlamStandaloneSession$EngineFactory {
   public abstract com.hereliesaz.sphereslam.SphereSlamEngine create(int, int, com.hereliesaz.sphereslam.SphereSlamCalibration);
+}
+
+public interface com.hereliesaz.sphereslam.warp.LumaWarper {
+  public abstract java.util.List<byte[]> warp(java.util.List<com.hereliesaz.sphereslam.warp.LumaWarpJob>);
 }

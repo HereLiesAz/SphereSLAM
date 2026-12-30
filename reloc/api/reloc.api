@@ -123,6 +123,38 @@ public final class com.hereliesaz.sphereslam.reloc.DepthScaleFit$Fit {
   public boolean equals(java.lang.Object);
 }
 
+public final class com.hereliesaz.sphereslam.reloc.DescriptorDistance extends java.lang.Enum<com.hereliesaz.sphereslam.reloc.DescriptorDistance> {
+  public static final com.hereliesaz.sphereslam.reloc.DescriptorDistance HAMMING;
+  public static final com.hereliesaz.sphereslam.reloc.DescriptorDistance L2;
+  public static final com.hereliesaz.sphereslam.reloc.DescriptorDistance SQUARED_L2;
+  public static com.hereliesaz.sphereslam.reloc.DescriptorDistance[] values();
+  public static com.hereliesaz.sphereslam.reloc.DescriptorDistance valueOf(java.lang.String);
+  public static kotlin.enums.EnumEntries<com.hereliesaz.sphereslam.reloc.DescriptorDistance> getEntries();
+}
+
+public final class com.hereliesaz.sphereslam.reloc.DescriptorMatchJob {
+  public com.hereliesaz.sphereslam.reloc.DescriptorMatchJob(org.opencv.core.Mat, org.opencv.core.Mat, com.hereliesaz.sphereslam.reloc.DescriptorDistance, int);
+  public final org.opencv.core.Mat getQuery();
+  public final org.opencv.core.Mat getTrain();
+  public final com.hereliesaz.sphereslam.reloc.DescriptorDistance getDistance();
+  public final int getK();
+}
+
+public final class com.hereliesaz.sphereslam.reloc.DescriptorMatches {
+  public com.hereliesaz.sphereslam.reloc.DescriptorMatches(int[], float[]);
+  public final int[] getTrainIndex();
+  public final float[] getDistance();
+}
+
+public final class com.hereliesaz.sphereslam.reloc.DescriptorMatching {
+  public static final com.hereliesaz.sphereslam.reloc.DescriptorMatching INSTANCE;
+  public final com.hereliesaz.sphereslam.reloc.BatchDescriptorMatcher getMatcher();
+  public final void setMatcher(com.hereliesaz.sphereslam.reloc.BatchDescriptorMatcher);
+  public final java.lang.Throwable getLastFailure();
+  public final java.util.List<com.hereliesaz.sphereslam.reloc.DescriptorMatches> match(java.util.List<com.hereliesaz.sphereslam.reloc.DescriptorMatchJob>);
+  public final java.util.List<com.hereliesaz.sphereslam.reloc.DescriptorMatches> collect$reloc(int[], int[], int[], kotlin.jvm.functions.Function0<? extends java.util.List<com.hereliesaz.sphereslam.reloc.DescriptorMatches>>);
+}
+
 public final class com.hereliesaz.sphereslam.reloc.FlowPoseMath {
   public static final com.hereliesaz.sphereslam.reloc.FlowPoseMath INSTANCE;
   public final java.util.List<java.lang.Integer> usableSeedRows(float[], int, int);
@@ -446,7 +478,7 @@ public final class com.hereliesaz.sphereslam.reloc.OpenCvPlanarSolver implements
   public void close();
 }
 
-public final class com.hereliesaz.sphereslam.reloc.OrbTileFeatureBackend implements com.hereliesaz.sphereslam.reloc.TileFeatureBackend {
+public final class com.hereliesaz.sphereslam.reloc.OrbTileFeatureBackend implements com.hereliesaz.sphereslam.reloc.BatchTileFeatureBackend {
   public static final com.hereliesaz.sphereslam.reloc.OrbTileFeatureBackend$Companion Companion;
   public static final int DEFAULT_MAX_FEATURES;
   public static final float DEFAULT_LOWE_RATIO;
@@ -454,6 +486,7 @@ public final class com.hereliesaz.sphereslam.reloc.OrbTileFeatureBackend impleme
   public com.hereliesaz.sphereslam.reloc.OrbTileFeatureBackend(int, float, int, kotlin.jvm.internal.DefaultConstructorMarker);
   public com.hereliesaz.sphereslam.reloc.TileFeatures extract(byte[], int, int);
   public int[] match(com.hereliesaz.sphereslam.reloc.TileFeatures, com.hereliesaz.sphereslam.reloc.TileFeatures);
+  public java.util.List<int[]> matchAll(java.util.List<kotlin.Pair<com.hereliesaz.sphereslam.reloc.TileFeatures, com.hereliesaz.sphereslam.reloc.TileFeatures>>);
   public com.hereliesaz.sphereslam.reloc.OrbTileFeatureBackend();
 }
 
@@ -1337,6 +1370,7 @@ public final class com.hereliesaz.sphereslam.reloc.Relocalizer implements java.l
   public static com.hereliesaz.sphereslam.reloc.RelocResult relocalizeWith$default(com.hereliesaz.sphereslam.reloc.Relocalizer, org.opencv.core.MatOfKeyPoint, org.opencv.core.Mat, com.hereliesaz.sphereslam.reloc.Fingerprint, int, java.lang.Object);
   public final com.hereliesaz.sphereslam.reloc.RelocDetail relocalizeDetailed(org.opencv.core.MatOfKeyPoint, org.opencv.core.Mat, com.hereliesaz.sphereslam.reloc.Fingerprint);
   public static com.hereliesaz.sphereslam.reloc.RelocDetail relocalizeDetailed$default(com.hereliesaz.sphereslam.reloc.Relocalizer, org.opencv.core.MatOfKeyPoint, org.opencv.core.Mat, com.hereliesaz.sphereslam.reloc.Fingerprint, int, java.lang.Object);
+  public final java.util.List<com.hereliesaz.sphereslam.reloc.RelocResult> relocalizeAll$reloc(org.opencv.core.MatOfKeyPoint, org.opencv.core.Mat, java.util.List<? extends com.hereliesaz.sphereslam.reloc.Fingerprint>);
   public void close();
 }
 
@@ -1865,6 +1899,14 @@ public final class com.hereliesaz.sphereslam.reloc.WallPlane$Companion {
   public static com.hereliesaz.sphereslam.reloc.WallPlane fit$default(com.hereliesaz.sphereslam.reloc.WallPlane$Companion, float[], int, int, java.lang.Object);
   public final kotlin.Pair<double[], double[]> symmetricEigen3$reloc(double[]);
   public com.hereliesaz.sphereslam.reloc.WallPlane$Companion(kotlin.jvm.internal.DefaultConstructorMarker);
+}
+
+public interface com.hereliesaz.sphereslam.reloc.BatchDescriptorMatcher {
+  public abstract java.util.List<com.hereliesaz.sphereslam.reloc.DescriptorMatches> match(java.util.List<com.hereliesaz.sphereslam.reloc.DescriptorMatchJob>);
+}
+
+public interface com.hereliesaz.sphereslam.reloc.BatchTileFeatureBackend extends com.hereliesaz.sphereslam.reloc.TileFeatureBackend {
+  public abstract java.util.List<int[]> matchAll(java.util.List<kotlin.Pair<com.hereliesaz.sphereslam.reloc.TileFeatures, com.hereliesaz.sphereslam.reloc.TileFeatures>>);
 }
 
 public interface com.hereliesaz.sphereslam.reloc.EarlyPosePredictor {
