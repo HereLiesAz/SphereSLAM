@@ -33,10 +33,10 @@ class DescriptorMatchingTest {
     @Test
     fun `declining, a wrong count or a throw leaves every job to the CPU`() {
         val shapes = intArrayOf(1, 1)
-        fun run(call: () -> List<DescriptorMatches?>?) = DescriptorMatching.collect(shapes, shapes, shapes, call)
-        assertEquals(listOf(null, null), run { null })
-        assertEquals(listOf(null, null), run { emptyList() })
-        assertEquals(listOf(null, null), run { error("gpu lost") })
+        fun offer(call: () -> List<DescriptorMatches?>?) = DescriptorMatching.collect(shapes, shapes, shapes, call)
+        assertEquals(listOf(null, null), offer { null })
+        assertEquals(listOf(null, null), offer { emptyList() })
+        assertEquals(listOf(null, null), offer { error("gpu lost") })
         assertEquals("gpu lost", DescriptorMatching.lastFailure?.message)
     }
 }
