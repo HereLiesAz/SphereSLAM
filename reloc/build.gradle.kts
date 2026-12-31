@@ -34,5 +34,6 @@ tasks.withType<KotlinCompile>().configureEach {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
         freeCompilerArgs.add("-opt-in=com.hereliesaz.sphereslam.reloc.ExperimentalSphereSlamRelocApi")
+        freeCompilerArgs.add("-opt-in=com.hereliesaz.sphereslam.common.InternalSphereSlamApi")
     }
 }
