@@ -2,10 +2,15 @@
 
 ## Unreleased
 
+- **SphereSLAM has its own GPU code, on by default.** OpenGL ES 3.1 compute kernels for
+  descriptor matching, luma warps and SuperPoint softmax and suppression, on a thread and EGL context
+  of the library's own. A host hook still comes first and the CPU remains the fallback; anything that
+  goes wrong uses the CPU. Opt out with `SphereSlamGpu.enabled = false`. `:sphereslam` and `:models`
+  now depend on `:core:common`. See `docs/HOST_ACCELERATION.md`.
 - **The host's GPU can take matching, warping and SuperPoint decoding.** Three optional hooks, each
   taking a batch: `DescriptorMatching.matcher` (`:reloc`), `LumaWarp.warper` (`:sphereslam`) and
-  `SuperPointDecoding.postprocessor` (`:models`). With none installed the CPU code runs as before;
-  a hook that returns null, throws or returns a malformed result falls back to it, job by job.
+  `SuperPointDecoding.postprocessor` (`:models`). A hook that returns null, throws or returns a
+  malformed result leaves that job to the library.
   `TileMatcher` and the photosphere tile search now match all their candidates in one batch.
   New: CPU SuperPoint decoding (`SuperPointDecoding.decode`, `SuperPointDetector.detectKeypoints`).
   artoolkitX's KPM matcher is unchanged. See `docs/HOST_ACCELERATION.md`.

@@ -56,4 +56,27 @@ class LumaWarpTest {
         val job = LumaWarpJob(source, 16, 12, 16, DoubleArray(9), 4, 4, LumaWarpBorder.GREY_OUTSIDE, 1)
         assertNull(LumaWarp.warp(listOf(job)).single())
     }
+
+    @Test
+    fun `the reference the GPU is checked against agrees with the CPU warp`() {
+        var seen: LumaWarpJob? = null
+        LumaWarp.warper = LumaWarper { jobs ->
+            seen = jobs.single()
+            null
+        }
+        val cpu = warp()
+        assertArrayEquals(cpu, LumaWarp.referenceWarp(seen!!))
+    }
+
+    @Test
+    fun `the reference reads grey outside, and averages its samples`() {
+        val flat = ByteArray(4 * 4) { 40 }
+        val shift = doubleArrayOf(1.0, 0.0, 2.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
+        val grey = LumaWarpJob(flat, 4, 4, 4, shift, 4, 1, LumaWarpBorder.GREY_OUTSIDE, 1)
+        assertArrayEquals(byteArrayOf(40, 40, 128.toByte(), 128.toByte()), LumaWarp.referenceWarp(grey))
+        // Two samples per axis at -0.25 and 0.25 around pixel 0: half are left of the source.
+        val identity = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0)
+        val edge = LumaWarpJob(flat, 4, 4, 4, identity, 1, 1, LumaWarpBorder.GREY_OUTSIDE, 2)
+        assertArrayEquals(byteArrayOf(84), LumaWarp.referenceWarp(edge))
+    }
 }

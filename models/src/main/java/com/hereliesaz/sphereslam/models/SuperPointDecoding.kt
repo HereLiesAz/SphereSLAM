@@ -1,5 +1,11 @@
 package com.hereliesaz.sphereslam.models
 
+import android.opengl.GLES20
+import android.opengl.GLES30
+import com.hereliesaz.sphereslam.common.gpu.GpuCompute
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sqrt
 
@@ -59,7 +65,11 @@ fun interface SuperPointPostprocessor {
     fun decode(jobs: List<SuperPointDecodeJob>): List<SuperPointKeypoints?>?
 }
 
-/** Turns raw SuperPoint tensors into keypoints, on the CPU unless the host installs [postprocessor]. */
+/**
+ * Turns raw SuperPoint tensors into keypoints: by [postprocessor] when the host installs one, else
+ * with softmax and non-max suppression on the library's own GPU kernels (descriptor sampling on the
+ * CPU), else wholly on the CPU.
+ */
 @ExperimentalSphereSlamModelsApi
 object SuperPointDecoding {
     const val DEFAULT_SCORE_THRESHOLD = 0.015f
@@ -67,7 +77,7 @@ object SuperPointDecoding {
     const val DEFAULT_NMS_RADIUS = 4
     const val DEFAULT_BORDER = 4
 
-    /** The host's post-processing, or null (the default) for the built-in CPU code. */
+    /** The host's post-processing, or null (the default) for the library's own GPU or CPU code. */
     @Volatile
     var postprocessor: SuperPointPostprocessor? = null
 
@@ -78,8 +88,8 @@ object SuperPointDecoding {
 
     /**
      * Decode [jobs], offering them to [postprocessor] as one batch first; whatever it does not return
-     * well formed is decoded on the CPU. Points are in the score map's pixels. A null entry means the
-     * job's tensors do not have SuperPoint's shapes.
+     * well formed is decoded by the library, on the GPU where it can. Points are in the score map's
+     * pixels. A null entry means the job's tensors do not have SuperPoint's shapes.
      */
     fun decode(jobs: List<SuperPointDecodeJob>): List<SuperPointKeypoints?> {
         if (jobs.isEmpty()) return emptyList()
@@ -92,9 +102,12 @@ object SuperPointDecoding {
                 lastFailure = t
             }
         }
-        return List(jobs.size) { i ->
-            accelerated?.get(i)?.takeIf { usable(it, jobs[i]) } ?: cpu(jobs[i])
+        val done = MutableList(jobs.size) { i -> accelerated?.get(i)?.takeIf { usable(it, jobs[i]) } }
+        val left = jobs.indices.filter { done[it] == null && worthGpu(jobs[it]) }
+        if (left.isNotEmpty() && GpuCompute.usable() && verified()) {
+            gpu(left.map { jobs[it] })?.forEachIndexed { n, k -> done[left[n]] = k }
         }
+        return List(jobs.size) { i -> done[i] ?: cpu(jobs[i]) }
     }
 
     private fun shapesFit(o: SuperPointOutput): Boolean {
@@ -170,6 +183,16 @@ object SuperPointDecoding {
                 if (isMax) found += y * width + x
             }
         }
+        return finish(job, found, scores)
+    }
+
+    /**
+     * The keypoints among [found] (pixels of the score map that survived suppression, in row-major
+     * order), best first, with their descriptors. [scores] is indexed by pixel.
+     */
+    private fun finish(job: SuperPointDecodeJob, found: List<Int>, scores: FloatArray): SuperPointKeypoints {
+        val o = job.output
+        val width = o.scoresShape[3].toInt() * 8
         // Stable: equal scores stay in row-major order.
         val kept = found.sortedByDescending { scores[it] }.take(maxOf(0, job.maxKeypoints))
 
@@ -209,4 +232,148 @@ object SuperPointDecoding {
         }
         return SuperPointKeypoints(points, keptScores, descriptors, size)
     }
+
+    // ---- The library's GPU kernels ----
+
+    /** Below this many score-map pixels the round trip costs more than the CPU. */
+    private const val MIN_GPU_PIXELS = 16_384
+
+    private const val LOGIT_SLOT = 20
+    private const val SOFTMAX_SLOT = 21
+    private const val PEAK_SLOT = 22
+
+    @Volatile
+    private var verdict: Boolean? = null
+
+    private fun worthGpu(job: SuperPointDecodeJob): Boolean =
+        shapesFit(job.output) && job.nmsRadius in 0..16 &&
+            job.output.scoresShape[2] * job.output.scoresShape[3] * 64 >= MIN_GPU_PIXELS
+
+    /** Run the kernels once on a small map and compare the keypoints with the CPU's. */
+    private fun verified(): Boolean {
+        verdict?.let { return it }
+        synchronized(this) {
+            verdict?.let { return it }
+            val random = java.util.Random(11)
+            val output = SuperPointOutput(
+                FloatArray(65 * 6 * 5) { random.nextFloat() * 8f }, longArrayOf(1, 65, 6, 5),
+                FloatArray(4 * 6 * 5) { random.nextFloat() - 0.5f }, longArrayOf(1, 4, 6, 5),
+            )
+            val job = SuperPointDecodeJob(output, 0.02f, 50, 4, 4)
+            val expected = cpu(job)
+            val done = gpu(listOf(job))?.single()
+            val ok = expected != null && done != null && expected.points.contentEquals(done.points) &&
+                expected.scores.indices.all { abs(expected.scores[it] - done.scores[it]) <= 1e-4f }
+            if (!Thread.currentThread().isInterrupted) verdict = ok
+            return ok
+        }
+    }
+
+    /** Softmax and suppression of [jobs] on the GPU, then [finish] here on the calling thread. */
+    private fun gpu(jobs: List<SuperPointDecodeJob>): List<SuperPointKeypoints>? {
+        // Copied here: the GPU thread must not read the caller's arrays after a timeout.
+        val logits = jobs.map { job ->
+            val out = ByteBuffer.allocateDirect(job.output.scores.size * 4).order(ByteOrder.nativeOrder())
+            out.asFloatBuffer().put(job.output.scores)
+            out
+        }
+        val settings = jobs.map {
+            intArrayOf(it.output.scoresShape[2].toInt(), it.output.scoresShape[3].toInt(), it.nmsRadius, maxOf(0, it.border))
+        }
+        val thresholds = FloatArray(jobs.size) { jobs[it].scoreThreshold }
+        // Per pixel: its score when it is a keypoint candidate, else -1.
+        val peaks = GpuCompute.run { gl ->
+            val softmax = gl.program(SOFTMAX_SHADER)
+            val suppress = gl.program(SUPPRESS_SHADER)
+            logits.indices.map { i ->
+                val (rows, cols, radius, border) = settings[i]
+                val pixels = rows * cols * 64
+                gl.upload(LOGIT_SLOT, logits[i])
+                gl.reserve(SOFTMAX_SLOT, pixels * 4)
+                gl.reserve(PEAK_SLOT, pixels * 4)
+
+                GLES20.glUseProgram(softmax)
+                gl.bind(0, LOGIT_SLOT)
+                gl.bind(1, SOFTMAX_SLOT)
+                GLES30.glUniform1ui(GLES20.glGetUniformLocation(softmax, "uRows"), rows)
+                GLES30.glUniform1ui(GLES20.glGetUniformLocation(softmax, "uCols"), cols)
+                gl.dispatch(rows * cols, 64)
+
+                GLES20.glUseProgram(suppress)
+                gl.bind(0, SOFTMAX_SLOT)
+                gl.bind(1, PEAK_SLOT)
+                GLES20.glUniform2i(GLES20.glGetUniformLocation(suppress, "uSize"), cols * 8, rows * 8)
+                GLES20.glUniform1i(GLES20.glGetUniformLocation(suppress, "uRadius"), radius)
+                GLES20.glUniform1i(GLES20.glGetUniformLocation(suppress, "uBorder"), border)
+                GLES20.glUniform1f(GLES20.glGetUniformLocation(suppress, "uThreshold"), thresholds[i])
+                gl.dispatch(pixels, 64)
+
+                val out = FloatArray(pixels)
+                gl.download(PEAK_SLOT, pixels * 4).asFloatBuffer().get(out)
+                out
+            }
+        } ?: return null
+        return jobs.indices.map { i ->
+            val scores = peaks[i]
+            finish(jobs[i], scores.indices.filter { scores[it] >= 0f }, scores)
+        }
+    }
+
+    /** One 8×8 cell per invocation: the softmax over its 65 logits, without the dustbin. */
+    private const val SOFTMAX_SHADER = """#version 310 es
+layout(local_size_x = 64) in;
+precision highp float;
+precision highp int;
+layout(std430, binding = 0) readonly buffer Logits { float logits[]; };
+layout(std430, binding = 1) writeonly buffer Scores { float score[]; };
+uniform uint uRows;
+uniform uint uCols;
+void main() {
+    uint cell = gl_GlobalInvocationID.x;
+    uint cells = uRows * uCols;
+    if (cell >= cells) return;
+    float highest = logits[cell];
+    for (uint k = 1u; k < 65u; ++k) highest = max(highest, logits[k * cells + cell]);
+    float values[65];
+    float sum = 0.0;
+    for (uint k = 0u; k < 65u; ++k) {
+        values[k] = exp(logits[k * cells + cell] - highest);
+        sum += values[k];
+    }
+    uint r = cell / uCols;
+    uint c = cell % uCols;
+    for (uint k = 0u; k < 64u; ++k)
+        score[(r * 8u + k / 8u) * (uCols * 8u) + c * 8u + k % 8u] = values[k] / sum;
+}
+"""
+
+    /** One pixel per invocation: its score if no neighbour is strictly higher, else -1. */
+    private const val SUPPRESS_SHADER = """#version 310 es
+layout(local_size_x = 64) in;
+precision highp float;
+precision highp int;
+layout(std430, binding = 0) readonly buffer Scores { float score[]; };
+layout(std430, binding = 1) writeonly buffer Peaks { float peak[]; };
+uniform ivec2 uSize;
+uniform int uRadius;
+uniform int uBorder;
+uniform float uThreshold;
+void main() {
+    int p = int(gl_GlobalInvocationID.x);
+    if (p >= uSize.x * uSize.y) return;
+    int x = p % uSize.x;
+    int y = p / uSize.x;
+    float v = score[p];
+    bool keep = x >= uBorder && y >= uBorder && x < uSize.x - uBorder && y < uSize.y - uBorder && v >= uThreshold;
+    for (int ny = max(0, y - uRadius); keep && ny <= min(uSize.y - 1, y + uRadius); ++ny) {
+        for (int nx = max(0, x - uRadius); nx <= min(uSize.x - 1, x + uRadius); ++nx) {
+            if (score[ny * uSize.x + nx] > v) {
+                keep = false;
+                break;
+            }
+        }
+    }
+    peak[p] = keep ? v : -1.0;
+}
+"""
 }

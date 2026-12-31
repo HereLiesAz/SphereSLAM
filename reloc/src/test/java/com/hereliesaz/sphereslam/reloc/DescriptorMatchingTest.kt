@@ -1,5 +1,6 @@
 package com.hereliesaz.sphereslam.reloc
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -38,5 +39,21 @@ class DescriptorMatchingTest {
         assertEquals(listOf(null, null), offer { emptyList() })
         assertEquals(listOf(null, null), offer { error("gpu lost") })
         assertEquals("gpu lost", DescriptorMatching.lastFailure?.message)
+    }
+
+    @Test
+    fun `the reference Hamming match ranks by differing bits, ties to the lower row`() {
+        val m = DescriptorMatching.referenceMatch(intArrayOf(0), intArrayOf(7, 1, 2), 1, 2, DescriptorDistance.HAMMING)
+        assertArrayEquals(intArrayOf(1, 2), m.trainIndex)
+        assertArrayEquals(floatArrayOf(1f, 1f), m.distance, 0f)
+    }
+
+    @Test
+    fun `the reference float match gives L2 or its square, and -1 past the last row`() {
+        fun bits(vararg values: Float) = IntArray(values.size) { values[it].toRawBits() }
+        fun match(d: DescriptorDistance) = DescriptorMatching.referenceMatch(bits(0f, 0f), bits(3f, 4f), 2, 2, d)
+        assertArrayEquals(intArrayOf(0, -1), match(DescriptorDistance.L2).trainIndex)
+        assertArrayEquals(floatArrayOf(5f, 0f), match(DescriptorDistance.L2).distance, 0f)
+        assertArrayEquals(floatArrayOf(25f, 0f), match(DescriptorDistance.SQUARED_L2).distance, 0f)
     }
 }
