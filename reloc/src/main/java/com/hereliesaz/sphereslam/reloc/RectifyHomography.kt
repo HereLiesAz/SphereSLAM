@@ -1,6 +1,9 @@
 package com.hereliesaz.sphereslam.reloc
 
 import com.hereliesaz.sphereslam.math.RigidMath
+import com.hereliesaz.sphereslam.warp.LumaWarp
+import com.hereliesaz.sphereslam.warp.LumaWarpBorder
+import com.hereliesaz.sphereslam.warp.LumaWarpJob
 import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.floor
@@ -123,6 +126,10 @@ object RectifyHomography {
     ): ByteArray {
         require(width > 0 && height > 0 && luma.size >= width * height && outWidth > 0 && outHeight > 0)
         val h = result.currentFromReference
+        val job = LumaWarpJob(
+            luma, width, height, width, h, outWidth, outHeight, LumaWarpBorder.ZERO_TAPS, 1,
+        )
+        LumaWarp.warp(listOf(job)).single()?.let { return it }
         val out = ByteArray(outWidth * outHeight)
         for (y in 0 until outHeight) {
             for (x in 0 until outWidth) {

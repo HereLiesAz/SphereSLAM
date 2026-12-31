@@ -1,7 +1,31 @@
+public final class com.hereliesaz.sphereslam.common.gpu.GpuCompute {
+  public static final com.hereliesaz.sphereslam.common.gpu.GpuCompute INSTANCE;
+  public final java.lang.Throwable getLastFailure();
+  public final boolean usable();
+  public final <T> T run(kotlin.jvm.functions.Function1<? super com.hereliesaz.sphereslam.common.gpu.GpuScope, ? extends T>);
+}
+
+public final class com.hereliesaz.sphereslam.common.gpu.SphereSlamGpu {
+  public static final com.hereliesaz.sphereslam.common.gpu.SphereSlamGpu INSTANCE;
+  public final boolean getEnabled();
+  public final void setEnabled(boolean);
+  public final java.lang.Throwable getLastFailure();
+  public static void getLastFailure$annotations();
+}
+
 public final class com.hereliesaz.sphereslam.common.util.NativeLibLoader {
   public static final com.hereliesaz.sphereslam.common.util.NativeLibLoader INSTANCE;
   public final synchronized boolean loadAll();
 }
 
 public interface com.hereliesaz.sphereslam.common.InternalSphereSlamApi extends java.lang.annotation.Annotation {
+}
+
+public interface com.hereliesaz.sphereslam.common.gpu.GpuScope {
+  public abstract int program(java.lang.String);
+  public abstract void upload(int, java.nio.ByteBuffer);
+  public abstract void reserve(int, int);
+  public abstract void bind(int, int);
+  public abstract void dispatch(int, int);
+  public abstract java.nio.ByteBuffer download(int, int);
 }

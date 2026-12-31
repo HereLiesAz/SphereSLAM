@@ -26,8 +26,8 @@ data class SuperPointOutput(
  * This wrapper is deliberately thin: it runs the forward pass over a grayscale frame and returns the
  * **raw** score/descriptor tensors ([SuperPointOutput]). Decoding those into keypoints — thresholding,
  * non-max suppression, and bilinear descriptor sampling — is specific to the exact SuperPoint export
- * (output names, score layout, descriptor stride) and is left to the consumer so swapping in a
- * different variant doesn't fight a hard-coded decoder. Input is normalized grayscale NCHW
+ * (score layout, descriptor stride): [detectKeypoints] does it for the bundled one
+ * ([SuperPointDecoding]), and a different variant can decode [detect]'s result itself. Input is normalized grayscale NCHW
  * `[1,1,N,N]` in 0..1.
  */
 @ExperimentalSphereSlamModelsApi
@@ -106,6 +106,26 @@ class SuperPointDetector(
             // Recycle on every path (including a throwing getPixels / createTensor / run).
             scaled?.let { if (it !== bitmap) it.recycle() }
         }
+    }
+
+    /**
+     * [detect], then decode ([SuperPointDecoding], NMS radius and border 4) with points scaled to
+     * [bitmap]'s pixels. Null when [detect] is, or the graph's outputs are not SuperPoint's.
+     */
+    fun detectKeypoints(bitmap: Bitmap, scoreThreshold: Float, maxKeypoints: Int): SuperPointKeypoints? {
+        val output = detect(bitmap) ?: return null
+        val job = SuperPointDecodeJob(
+            output, scoreThreshold, maxKeypoints,
+            SuperPointDecoding.DEFAULT_NMS_RADIUS, SuperPointDecoding.DEFAULT_BORDER,
+        )
+        val found = SuperPointDecoding.decode(listOf(job)).single() ?: return null
+        val scaleX = bitmap.width.toFloat() / (output.scoresShape[3] * 8)
+        val scaleY = bitmap.height.toFloat() / (output.scoresShape[2] * 8)
+        // Integer coordinates are pixel centres, so the half-pixel offset has to scale with the image.
+        val points = FloatArray(found.points.size) {
+            (found.points[it] + 0.5f) * (if (it % 2 == 0) scaleX else scaleY) - 0.5f
+        }
+        return SuperPointKeypoints(points, found.scores, found.descriptors, found.descriptorSize)
     }
 
     private fun FloatBuffer.toArray(): FloatArray {

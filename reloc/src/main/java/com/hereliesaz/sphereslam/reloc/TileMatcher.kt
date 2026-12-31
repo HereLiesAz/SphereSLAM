@@ -80,12 +80,12 @@ class TileMatcher<K>(
             val scored = ArrayList<Match<K>>(candidates.size)
             val recognized = LinkedHashSet<K>()
             val unmatched = LinkedHashSet<K>()
-            for ((key, fingerprint) in candidates) {
-                val result = relocalizer.relocalizeWith(
-                    features.keypoints,
-                    features.descriptors,
-                    fingerprint,
-                )
+            val entries = candidates.entries.toList()
+            // One matching batch for every candidate (see [DescriptorMatching]).
+            val results = relocalizer.relocalizeAll(features.keypoints, features.descriptors, entries.map { it.value })
+            for ((i, entry) in entries.withIndex()) {
+                val key = entry.key
+                val result = results[i]
                 if (result == null) {
                     unmatched.add(key)
                 } else {

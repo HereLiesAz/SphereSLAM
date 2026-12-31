@@ -55,6 +55,8 @@ Supporting packages (all pure / Android-light, no ARCore types):
   `HybridKpmCorrection`, `HybridAnchorFusion`, `HybridKpmOutcome`, `HybridKpmDiagnostics`,
   `MetricPageRectification`.
 - `com.hereliesaz.sphereslam.gyro` — `GyroCompensationMath`.
+- `com.hereliesaz.sphereslam.common.gpu` — `SphereSlamGpu` (from `:core:common`): the opt-out for the
+  library's GPU kernels (`docs/HOST_ACCELERATION.md`).
 
 `SphereSlamEngine` is the lowest supported planar abstraction. Most applications should use
 `SphereSlamStandaloneSession` or `SphereSlamTracker` instead.
@@ -228,7 +230,8 @@ Cross-module implementation declarations such as `NativeLibLoader` and `KpmBridg
 with `InternalSphereSlamApi` at error-level opt-in.
 
 They remain bytecode-visible only because separate Gradle modules must call across that boundary.
-Application code must not bind directly to them.
+Application code must not bind directly to them. The one supported declaration in `:core:common` is
+`SphereSlamGpu`.
 
 ## 2. Pose and transform conventions
 

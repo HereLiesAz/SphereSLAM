@@ -27,7 +27,7 @@ SphereSLAM is **pre-1.0**. There is no fictitious “frozen since 1.0” contrac
 | `:overlay` | **Supported pre-1.0 API** | Optional coverage-glow UI |
 | `:reloc` | **Experimental** | OpenCV-backed photosphere tracking / relocalization primitives |
 | `:models` | **Experimental** | Optional model helpers: MiDaS depth on LiteRT GPU, SuperPoint / Zero-DCE on ONNX Runtime ([models](docs/MODELS.md)) |
-| `:core:common` | **Internal** | Native loading/implementation support |
+| `:core:common` | **Internal**, except `SphereSlamGpu` | Native loading/implementation support, the GPU context and its opt-out |
 | `:core:nativebridge` | **Internal** | JNI/KPM bridge |
 
 The internal modules are compiler-gated with an error-level opt-in marker. Application code should
@@ -573,6 +573,13 @@ val map: DepthMap? = depth.estimateLuma(lumaCopy, width, height) // ≤ 128 px l
 
 Model provenance, licence, checksums, accuracy checks and the APK size impact are in
 [docs/MODELS.md](docs/MODELS.md).
+
+## GPU acceleration
+
+Descriptor matching, image warps and SuperPoint decoding run on SphereSLAM's own OpenGL ES 3.1
+compute kernels by default, with the CPU as the fallback; an app needs to do nothing. It can opt out
+(`SphereSlamGpu.enabled = false`) or run that work with kernels of its own. See
+[`docs/HOST_ACCELERATION.md`](docs/HOST_ACCELERATION.md).
 
 ## App integration
 

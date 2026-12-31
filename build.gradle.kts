@@ -85,6 +85,8 @@ abstract class SphereSlamApiDump : DefaultTask() {
         if (check.get()) {
             val committed = if (file.exists()) file.readText() else ""
             if (committed != dump) {
+                // The whole expected file, so a failed CI run shows exactly what to commit.
+                logger.error("----- expected ${file.name} -----\n$dump----- end ${file.name} -----")
                 throw GradleException(
                     "Public API of ${file.parentFile.parentFile.name} changed (${file.path}). If intended, run " +
                         "`./gradlew apiDump` and commit the dump with the change."

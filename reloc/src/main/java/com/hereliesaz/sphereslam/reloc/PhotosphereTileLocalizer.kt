@@ -1,5 +1,8 @@
 package com.hereliesaz.sphereslam.reloc
 
+import com.hereliesaz.sphereslam.warp.LumaWarp
+import com.hereliesaz.sphereslam.warp.LumaWarpBorder
+import com.hereliesaz.sphereslam.warp.LumaWarpJob
 import kotlin.math.acos
 import kotlin.math.sqrt
 
@@ -300,10 +303,13 @@ internal class PhotosphereTileLocalizer(
         // Triangulated landmarks of this tile.
         for ((i, p) in tile.landmarks) sample(i, cameraZ(tile, p))
         // Calibrated neighbours from the same standpoint: a matched feature is the same point.
-        for (u in allTiles()) {
-            if (u === tile || u.pointCount == 0 || angleDeg(u.axis, tile.axis) > config.compareAxisDeg) continue
-            if (distance(u.centre, tile.centre) > standpointRadius) continue
-            val pairs = backend.match(tile.features, u.features)
+        val neighbours = allTiles().filter { u ->
+            !(u === tile || u.pointCount == 0 || angleDeg(u.axis, tile.axis) > config.compareAxisDeg) &&
+                !(distance(u.centre, tile.centre) > standpointRadius)
+        }
+        val matched = matchAll(neighbours.map { tile.features to it.features })
+        for ((n, u) in neighbours.withIndex()) {
+            val pairs = matched[n]
             var i = 0
             while (i + 1 < pairs.size) {
                 u.pointOf(pairs[i + 1])?.let { sample(pairs[i], cameraZ(tile, it)) }
@@ -410,19 +416,23 @@ internal class PhotosphereTileLocalizer(
      */
     internal fun compareAcrossStations(tile: Tile): Int {
         var added = 0
-        for (u in allTiles()) {
-            if (u === tile || angleDeg(u.axis, tile.axis) > config.compareAxisDeg) continue
-            // A stereo pair needs a baseline; tiles from the same standpoint have none.
-            if (distance(u.centre, tile.centre) <= standpointRadius) continue
-            added += triangulatePair(tile, u)
+        // A stereo pair needs a baseline; tiles from the same standpoint have none.
+        val others = allTiles().filter { u ->
+            !(u === tile || angleDeg(u.axis, tile.axis) > config.compareAxisDeg) &&
+                !(distance(u.centre, tile.centre) <= standpointRadius)
         }
+        val matched = matchAll(others.map { tile.features to it.features })
+        for ((n, u) in others.withIndex()) added += triangulatePair(tile, u, matched[n])
         return added
     }
 
+    /** [TileFeatureBackend.match] for every pair, as one batch where the backend can. */
+    private fun matchAll(pairs: List<Pair<TileFeatures, TileFeatures>>): List<IntArray> =
+        (backend as? BatchTileFeatureBackend)?.matchAll(pairs) ?: pairs.map { backend.match(it.first, it.second) }
+
     private fun allTiles(): List<Tile> = stationList.flatMap { it.tiles }
 
-    private fun triangulatePair(a: Tile, b: Tile): Int {
-        val pairs = backend.match(a.features, b.features)
+    private fun triangulatePair(a: Tile, b: Tile, pairs: IntArray): Int {
         val ka = a.intrinsics
         val kb = b.intrinsics
         val minParallax = Math.toRadians(config.minParallaxDeg.toDouble())
@@ -486,8 +496,10 @@ internal class PhotosphereTileLocalizer(
         priorCentre: DoubleArray,
     ): Fix? {
         var best: Fix? = null
-        for (tile in candidates(priorRotation, priorCentre)) {
-            val fix = localizeAgainst(live, intrinsics, priorRotation, priorCentre, tile) ?: continue
+        val tiles = candidates(priorRotation, priorCentre)
+        val matched = matchAll(tiles.map { live to it.features })
+        for ((n, tile) in tiles.withIndex()) {
+            val fix = localizeAgainst(live, intrinsics, priorRotation, priorCentre, tile, matched[n]) ?: continue
             if (best == null || better(fix, best)) best = fix
         }
         return best
@@ -536,8 +548,10 @@ internal class PhotosphereTileLocalizer(
      */
     fun extractTurned(luma: ByteArray, width: Int, height: Int, turnedFromLive: DoubleArray): TileFeatures? {
         val back = ObliqueRectifier.invert3(turnedFromLive) ?: return extract(luma, width, height)
-        val turned = ByteArray(width * height)
-        for (v in 0 until height) for (u in 0 until width) {
+        val job = LumaWarpJob(luma, width, height, width, back, width, height, LumaWarpBorder.GREY_OUTSIDE, 1)
+        val warped = LumaWarp.warp(listOf(job)).single()
+        val turned = warped ?: ByteArray(width * height)
+        if (warped == null) for (v in 0 until height) for (u in 0 until width) {
             val w = back[6] * u + back[7] * v + back[8]
             var value = 128
             if (w > 1e-9) {
@@ -579,8 +593,8 @@ internal class PhotosphereTileLocalizer(
         priorRotation: DoubleArray,
         priorCentre: DoubleArray,
         tile: Tile,
+        pairs: IntArray,
     ): Fix? {
-        val pairs = backend.match(live, tile.features)
         if (pairs.size / 2 < minOf(config.minPoseInliers, config.minRotationInliers)) return null
         if (tile.pointCount >= config.minPoseInliers) {
             val points = ArrayList<DoubleArray>()

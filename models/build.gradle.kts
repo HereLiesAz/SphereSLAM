@@ -22,6 +22,8 @@ android {
 }
 
 dependencies {
+    // SphereSlamGpu (the opt-out) and the compute context behind the library's GPU kernels.
+    api(project(":core:common"))
     // ONNX Runtime (Android AAR) — CPU inference for SuperPoint and Zero-DCE.
     implementation(libs.onnxruntime.android)
     // LiteRT (TensorFlow Lite) + GPU delegate — monocular depth (MiDaS) on the GPU.
@@ -35,5 +37,6 @@ tasks.withType<KotlinCompile>().configureEach {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
         freeCompilerArgs.add("-opt-in=com.hereliesaz.sphereslam.models.ExperimentalSphereSlamModelsApi")
+        freeCompilerArgs.add("-opt-in=com.hereliesaz.sphereslam.common.InternalSphereSlamApi")
     }
 }

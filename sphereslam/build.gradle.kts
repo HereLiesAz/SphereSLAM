@@ -27,6 +27,8 @@ android {
 dependencies {
     // The classic KPM native engine (artoolkitX KPM + OpenCV), bundled in this repo.
     implementation(project(":core:nativebridge"))
+    // SphereSlamGpu (the opt-out) and the compute context behind the library's GPU kernels.
+    api(project(":core:common"))
     testImplementation(libs.junit)
 }
 
