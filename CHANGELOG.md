@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.29.0
+
 - **SphereSLAM has its own GPU code, on by default.** OpenGL ES 3.1 compute kernels for
   descriptor matching, luma warps and SuperPoint softmax and suppression, on a thread and EGL context
   of the library's own. A host hook still comes first and the CPU remains the fallback; anything that
