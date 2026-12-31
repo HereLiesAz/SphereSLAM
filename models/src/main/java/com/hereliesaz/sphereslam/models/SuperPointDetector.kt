@@ -121,7 +121,10 @@ class SuperPointDetector(
         val found = SuperPointDecoding.decode(listOf(job)).single() ?: return null
         val scaleX = bitmap.width.toFloat() / (output.scoresShape[3] * 8)
         val scaleY = bitmap.height.toFloat() / (output.scoresShape[2] * 8)
-        val points = FloatArray(found.points.size) { found.points[it] * if (it % 2 == 0) scaleX else scaleY }
+        // Integer coordinates are pixel centres, so the half-pixel offset has to scale with the image.
+        val points = FloatArray(found.points.size) {
+            (found.points[it] + 0.5f) * (if (it % 2 == 0) scaleX else scaleY) - 0.5f
+        }
         return SuperPointKeypoints(points, found.scores, found.descriptors, found.descriptorSize)
     }
 
