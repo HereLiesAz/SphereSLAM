@@ -548,11 +548,8 @@ internal class PhotosphereTileLocalizer(
      */
     fun extractTurned(luma: ByteArray, width: Int, height: Int, turnedFromLive: DoubleArray): TileFeatures? {
         val back = ObliqueRectifier.invert3(turnedFromLive) ?: return extract(luma, width, height)
-        var warped: ByteArray? = null
-        if (LumaWarp.warper != null) {
-            val job = LumaWarpJob(luma, width, height, width, back, width, height, LumaWarpBorder.GREY_OUTSIDE, 1)
-            warped = LumaWarp.warp(listOf(job)).single()
-        }
+        val job = LumaWarpJob(luma, width, height, width, back, width, height, LumaWarpBorder.GREY_OUTSIDE, 1)
+        val warped = LumaWarp.warp(listOf(job)).single()
         val turned = warped ?: ByteArray(width * height)
         if (warped == null) for (v in 0 until height) for (u in 0 until width) {
             val w = back[6] * u + back[7] * v + back[8]

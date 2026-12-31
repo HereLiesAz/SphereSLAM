@@ -197,10 +197,8 @@ class Relocalizer(
         if (fp.descriptors.type() != frameDescriptors.type()) return null
 
         var accelerated: DescriptorMatches? = null
-        if (DescriptorMatching.matcher != null) {
-            val job = matchJob(frameDescriptors, fp)
-            if (job != null) accelerated = DescriptorMatching.match(listOf(job)).single()
-        }
+        val job = matchJob(frameDescriptors, fp)
+        if (job != null) accelerated = DescriptorMatching.match(listOf(job)).single()
         return solve(frameKeypoints, frameDescriptors, fp, accelerated)
     }
 
@@ -213,9 +211,6 @@ class Relocalizer(
         frameDescriptors: Mat,
         fingerprints: List<Fingerprint>,
     ): List<RelocResult?> {
-        if (DescriptorMatching.matcher == null) {
-            return fingerprints.map { relocalizeWith(frameKeypoints, frameDescriptors, it) }
-        }
         val usable = fingerprints.map {
             !it.descriptors.empty() && !frameDescriptors.empty() && it.descriptors.type() == frameDescriptors.type()
         }

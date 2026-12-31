@@ -276,12 +276,10 @@ object MetricPageRectification {
             doubleArrayOf(lo, lo, maxX, lo, maxX, maxY, lo, maxY),
             DoubleArray(8) { corners[it].toDouble() },
         ) ?: return null
-        if (LumaWarp.warper != null) {
-            val job = LumaWarpJob(
-                luma, width, height, rowStride, h, outWidth, outHeight, LumaWarpBorder.ZERO_TAPS, 1,
-            )
-            LumaWarp.warp(listOf(job)).single()?.let { return it }
-        }
+        val job = LumaWarpJob(
+            luma, width, height, rowStride, h, outWidth, outHeight, LumaWarpBorder.ZERO_TAPS, 1,
+        )
+        LumaWarp.warp(listOf(job)).single()?.let { return it }
         val out = ByteArray(outWidth * outHeight)
         for (y in 0 until outHeight) {
             for (x in 0 until outWidth) {

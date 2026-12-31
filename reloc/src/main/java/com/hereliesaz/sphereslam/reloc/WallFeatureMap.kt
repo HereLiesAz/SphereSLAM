@@ -324,7 +324,7 @@ class WallFeatureMap(val capacity: Int = DEFAULT_CAPACITY) {
     /**
      * Match frame descriptors against the map (k = 2, Lowe ratio): per frame row, the matched map
      * index or -1. Hamming for binary descriptors, L2 otherwise. Requires OpenCV's native library.
-     * The kNN is offered to [DescriptorMatching.matcher] when one is installed.
+     * The kNN is offered to [DescriptorMatching] (the host's matcher or the GPU) first.
      */
     fun matchDescriptors(frameDescriptors: Mat, loweRatio: Float = Relocalizer.DEFAULT_LOWE_RATIO): IntArray {
         val out = IntArray(frameDescriptors.rows()) { -1 }
@@ -333,7 +333,7 @@ class WallFeatureMap(val capacity: Int = DEFAULT_CAPACITY) {
         val binary = CvType.depth(descriptorType) == CvType.CV_8U
         val knn = mutableListOf<MatOfDMatch>()
         try {
-            if (DescriptorMatching.matcher != null && frameDescriptors.cols() == mapDescriptors.cols()) {
+            if (frameDescriptors.cols() == mapDescriptors.cols()) {
                 val distance = if (binary) DescriptorDistance.HAMMING else DescriptorDistance.L2
                 val job = DescriptorMatchJob(frameDescriptors, mapDescriptors, distance, 2)
                 val m = DescriptorMatching.match(listOf(job)).single()

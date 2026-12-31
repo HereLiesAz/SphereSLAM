@@ -1560,6 +1560,7 @@ public final class com.hereliesaz.sphereslam.warp.LumaWarp {
   public final void setWarper(com.hereliesaz.sphereslam.warp.LumaWarper);
   public final java.lang.Throwable getLastFailure();
   public final java.util.List<byte[]> warp(java.util.List<com.hereliesaz.sphereslam.warp.LumaWarpJob>);
+  public final byte[] referenceWarp$sphereslam(com.hereliesaz.sphereslam.warp.LumaWarpJob);
 }
 
 public final class com.hereliesaz.sphereslam.warp.LumaWarpBorder extends java.lang.Enum<com.hereliesaz.sphereslam.warp.LumaWarpBorder> {

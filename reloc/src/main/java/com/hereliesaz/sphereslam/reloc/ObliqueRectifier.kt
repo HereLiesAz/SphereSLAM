@@ -187,19 +187,17 @@ internal object ObliqueRectifier {
         val maxX = (srcWidth - 1).toDouble()
         val maxY = (srcHeight - 1).toDouble()
         dst.clear()
-        if (LumaWarp.warper != null) {
-            // A virtual position maps to the frame pixel `n·(h·p)/w + (n − 1)/2`; fold that into the homography.
-            val shift = 0.5 * n - 0.5
-            val sourceFromOutput = DoubleArray(9) { i -> if (i < 6) n * h[i] + shift * h[6 + i % 3] else h[i] }
-            val job = LumaWarpJob(
-                src, srcWidth, srcHeight, srcWidth, sourceFromOutput, width, height, LumaWarpBorder.GREY_OUTSIDE, n,
-            )
-            val warped = LumaWarp.warp(listOf(job)).single()
-            if (warped != null) {
-                dst.put(warped)
-                dst.flip()
-                return dst
-            }
+        // A virtual position maps to the frame pixel `n·(h·p)/w + (n − 1)/2`; fold that into the homography.
+        val shift = 0.5 * n - 0.5
+        val sourceFromOutput = DoubleArray(9) { i -> if (i < 6) n * h[i] + shift * h[6 + i % 3] else h[i] }
+        val job = LumaWarpJob(
+            src, srcWidth, srcHeight, srcWidth, sourceFromOutput, width, height, LumaWarpBorder.GREY_OUTSIDE, n,
+        )
+        val warped = LumaWarp.warp(listOf(job)).single()
+        if (warped != null) {
+            dst.put(warped)
+            dst.flip()
+            return dst
         }
         for (v in 0 until height) {
             for (u in 0 until width) {

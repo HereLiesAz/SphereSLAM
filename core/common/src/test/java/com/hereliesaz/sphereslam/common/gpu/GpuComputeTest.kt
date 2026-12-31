@@ -12,7 +12,7 @@ class GpuComputeTest {
     fun `on by default, and unavailable on a plain JVM`() {
         assertTrue(SphereSlamGpu.enabled)
         assertFalse(GpuCompute.usable())
-        assertNull(GpuCompute.run { error("must not run") })
+        assertNull(GpuCompute.run<Int> { error("must not run") })
         assertNull(SphereSlamGpu.lastFailure)
     }
 }

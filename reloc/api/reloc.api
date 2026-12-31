@@ -153,6 +153,7 @@ public final class com.hereliesaz.sphereslam.reloc.DescriptorMatching {
   public final java.lang.Throwable getLastFailure();
   public final java.util.List<com.hereliesaz.sphereslam.reloc.DescriptorMatches> match(java.util.List<com.hereliesaz.sphereslam.reloc.DescriptorMatchJob>);
   public final java.util.List<com.hereliesaz.sphereslam.reloc.DescriptorMatches> collect$reloc(int[], int[], int[], kotlin.jvm.functions.Function0<? extends java.util.List<com.hereliesaz.sphereslam.reloc.DescriptorMatches>>);
+  public final com.hereliesaz.sphereslam.reloc.DescriptorMatches referenceMatch$reloc(int[], int[], int, int, com.hereliesaz.sphereslam.reloc.DescriptorDistance);
 }
 
 public final class com.hereliesaz.sphereslam.reloc.FlowPoseMath {

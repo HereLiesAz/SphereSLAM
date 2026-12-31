@@ -95,10 +95,8 @@ internal class OrbTileFeatureBackend(
     override fun matchAll(pairs: List<Pair<TileFeatures, TileFeatures>>): List<IntArray> {
         val jobs = pairs.map { jobFor(it.first, it.second) }
         val accelerated = arrayOfNulls<DescriptorMatches>(pairs.size)
-        if (DescriptorMatching.matcher != null) {
-            val offered = jobs.indices.filter { i -> jobs[i]?.let { it.query.cols() == it.train.cols() && it.query.type() == it.train.type() } == true }
-            DescriptorMatching.match(offered.map { jobs[it]!! }).forEachIndexed { n, m -> accelerated[offered[n]] = m }
-        }
+        val offered = jobs.indices.filter { i -> jobs[i]?.let { it.query.cols() == it.train.cols() && it.query.type() == it.train.type() } == true }
+        DescriptorMatching.match(offered.map { jobs[it]!! }).forEachIndexed { n, m -> accelerated[offered[n]] = m }
         return pairs.indices.map { i ->
             val job = jobs[i]
             val done = accelerated[i]
