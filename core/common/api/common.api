@@ -10,6 +10,7 @@ public final class com.hereliesaz.sphereslam.common.gpu.SphereSlamGpu {
   public final boolean getEnabled();
   public final void setEnabled(boolean);
   public final java.lang.Throwable getLastFailure();
+  public static void getLastFailure$annotations();
 }
 
 public final class com.hereliesaz.sphereslam.common.util.NativeLibLoader {
